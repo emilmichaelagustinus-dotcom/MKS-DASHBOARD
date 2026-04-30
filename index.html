@@ -1,0 +1,1017 @@
+<!DOCTYPE html>
+<html lang="id" class="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard Operasional MKS - v3.7.3</title>
+    
+    <!-- Google Fonts: Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+    
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- SheetJS untuk Membaca Excel (XLSX) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    
+    <!-- Chart.js untuk Visualisasi -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Plugin untuk Data Labels -->
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2"></script>
+    
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: { sans: ['Inter', 'sans-serif'] },
+                    colors: {
+                        'l-bg': '#F8FAFC',
+                        'l-sidebar': '#1B264F',
+                        'l-accent': '#3B82F6',
+                        'd-bg': '#0F172A',
+                        'd-card': '#1E293B',
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body { background-color: #F8FAFC; }
+        .sidebar-transition { transition: transform 0.3s ease-in-out; }
+        ::-webkit-scrollbar { width: 5px; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+        
+        .clickable-row { cursor: pointer; transition: all 0.2s; }
+        .clickable-row:hover { background-color: rgba(59, 130, 246, 0.05); }
+
+        .chart-container { position: relative; width: 100%; min-height: 400px; }
+        .view-content.hidden { display: none; }
+        
+        .nav-active {
+            background-color: #3B82F6 !important;
+            color: white !important;
+            box-shadow: 0 10px 15px -3px rgba(59, 130, 246, 0.3);
+        }
+        
+        .card-glass {
+            background: rgba(255, 255, 255, 0.9);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(226, 232, 240, 0.8);
+        }
+
+        .chart-scroll-area {
+            max-height: 600px;
+            overflow-y: auto;
+            padding-right: 10px;
+        }
+
+        tfoot tr td {
+            border-top: 2px solid #e2e8f0;
+        }
+
+        /* Custom Checkbox Dropdown */
+        .filter-dropdown {
+            position: relative;
+            display: inline-block;
+            width: 100%;
+        }
+
+        .filter-btn {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            width: 100%;
+            padding: 4px 8px;
+            background: #f1f5f9;
+            border: 1px solid #e2e8f0;
+            border-radius: 6px;
+            font-size: 10px;
+            font-weight: bold;
+            color: #475569;
+            cursor: pointer;
+            margin-top: 4px;
+        }
+
+        .filter-menu {
+            display: none;
+            position: absolute;
+            top: 100%;
+            left: 0;
+            z-index: 100;
+            min-width: 200px;
+            max-height: 250px;
+            overflow-y: auto;
+            background: white;
+            border: 1px solid #e2e8f0;
+            border-radius: 8px;
+            box-shadow: 0 10px 25px -5px rgba(0,0,0,0.1);
+            padding: 8px;
+        }
+
+        .filter-menu.active {
+            display: block;
+        }
+
+        .filter-option {
+            display: flex;
+            align-items: center;
+            padding: 6px 8px;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: background 0.2s;
+            font-size: 11px;
+            color: #334155;
+            white-space: nowrap;
+        }
+
+        .filter-option:hover {
+            background: #f8fafc;
+        }
+
+        .filter-option input {
+            margin-right: 10px;
+            width: 14px;
+            height: 14px;
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body class="bg-l-bg dark:bg-d-bg text-slate-800 dark:text-slate-200 font-sans min-h-screen">
+
+    <div id="sidebar-overlay" onclick="toggleSidebar()" class="fixed inset-0 bg-black/50 z-40 hidden lg:hidden"></div>
+
+    <!-- SIDEBAR -->
+    <aside id="sidebar" class="fixed inset-y-0 left-0 w-64 bg-l-sidebar text-white z-50 transform -translate-x-full lg:translate-x-0 sidebar-transition flex flex-col shadow-2xl font-medium">
+        <div class="p-8 flex items-center space-x-3 border-b border-white/10">
+            <div class="w-10 h-10 bg-l-accent rounded-xl flex items-center justify-center shadow-lg font-black text-xl italic uppercase">M</div>
+            <div>
+                <h2 class="font-black text-sm tracking-tight leading-tight uppercase">MKS Dashboard</h2>
+                <p class="text-[9px] text-slate-400 uppercase tracking-widest font-black">Robust Dual-Sheet Sync</p>
+            </div>
+        </div>
+
+        <nav class="flex-1 px-4 py-8 space-y-2">
+            <button onclick="switchView('dashboard')" data-nav="dashboard" class="nav-item w-full flex items-center space-x-4 p-4 rounded-2xl text-slate-400 hover:bg-white/10 hover:text-white transition text-left">
+                <span class="text-xl">📊</span>
+                <span class="font-bold text-xs uppercase tracking-wider">Dashboard Utama</span>
+            </button>
+            <button onclick="switchView('material')" data-nav="material" class="nav-item w-full flex items-center space-x-4 p-4 rounded-2xl text-slate-400 hover:bg-white/10 hover:text-white transition text-left">
+                <span class="text-xl">📦</span>
+                <span class="font-bold text-xs uppercase tracking-wider">Analisa Material</span>
+            </button>
+            <button onclick="switchView('financial')" data-nav="financial" class="nav-item w-full flex items-center space-x-4 p-4 rounded-2xl text-slate-400 hover:bg-white/10 hover:text-white transition text-left">
+                <span class="text-xl">💰</span>
+                <span class="font-bold text-xs uppercase tracking-wider">Analisa Keuangan</span>
+            </button>
+            
+            <div class="pt-8 pb-2 text-[10px] text-slate-500 uppercase tracking-widest font-black px-4">Sistem</div>
+            <button onclick="switchView('audit')" data-nav="audit" class="nav-item w-full flex items-center space-x-4 p-4 rounded-2xl text-slate-400 hover:bg-white/10 hover:text-white transition text-left">
+                <span class="text-xl">🔍</span>
+                <span class="font-bold text-xs uppercase tracking-wider">Log Audit</span>
+            </button>
+            <button onclick="switchView('settings')" data-nav="settings" class="nav-item w-full flex items-center space-x-4 p-4 rounded-2xl text-slate-400 hover:bg-white/10 hover:text-white transition text-left">
+                <span class="text-xl">⚙️</span>
+                <span class="font-bold text-xs uppercase tracking-wider">Pengaturan</span>
+            </button>
+        </nav>
+
+        <div class="p-6 border-t border-white/10 text-[9px] text-slate-500 text-center font-bold uppercase tracking-widest">
+            PT. MEKAR KENCANA SEJATI • v3.7.3
+        </div>
+    </aside>
+
+    <!-- MAIN CONTENT -->
+    <div class="lg:ml-64 min-h-screen flex flex-col">
+        
+        <!-- TOP NAVBAR -->
+        <header class="h-20 bg-white border-b border-slate-200 px-8 flex items-center justify-between sticky top-0 z-30 shadow-sm">
+            <div class="flex items-center gap-6 flex-1">
+                <button onclick="toggleSidebar()" class="lg:hidden p-2 rounded-lg hover:bg-slate-100 transition">
+                    <span class="text-xl">☰</span>
+                </button>
+                <div id="dynamic-title" class="text-xl font-black text-slate-900 uppercase italic tracking-tighter">Dashboard</div>
+                
+                <div class="relative flex-1 max-w-md ml-4">
+                    <span class="absolute inset-y-0 left-0 pl-4 flex items-center text-slate-400">🔍</span>
+                    <input type="text" id="global-search" oninput="applyFilters()" placeholder="Cari komponen atau action..." class="bg-slate-50 w-full border border-slate-100 rounded-2xl pl-12 pr-4 py-3 text-sm focus:ring-2 focus:ring-l-accent transition outline-none shadow-inner">
+                </div>
+            </div>
+            
+            <div class="flex items-center space-x-6 ml-4">
+                <div id="sync-status-box" class="flex items-center gap-2 bg-indigo-50 px-4 py-2 rounded-full border border-indigo-100">
+                    <div id="sync-dot" class="w-2 h-2 bg-indigo-500 rounded-full animate-pulse"></div>
+                    <span id="sync-status-text" class="text-[10px] font-black text-indigo-700 uppercase tracking-widest italic">Siap Sinkronisasi</span>
+                </div>
+            </div>
+        </header>
+
+        <!-- SUB-HEADER ACTIONS -->
+        <div class="px-8 py-4 flex flex-wrap items-center justify-between gap-4 border-b border-slate-100 bg-white/80 backdrop-blur-md sticky top-20 z-20">
+            <div class="flex items-center gap-6">
+                <div class="flex flex-col">
+                    <label class="text-[9px] font-black text-slate-400 uppercase tracking-widest mb-1 ml-1">Filter Lokasi</label>
+                    <select id="branch-filter" onchange="applyFilters()" class="bg-slate-50 px-4 py-2 rounded-xl border border-slate-200 text-xs font-bold outline-none cursor-pointer">
+                        <option value="Semua Cabang">Semua Cabang</option>
+                    </select>
+                </div>
+                <div class="flex flex-col">
+                    <label class="text-[9px] font-black text-slate-400 uppercase tracking-widest mb-1 ml-1">Filter Periode</label>
+                    <select id="month-filter" onchange="applyFilters()" class="bg-slate-50 px-4 py-2 rounded-xl border border-slate-200 text-xs font-bold outline-none cursor-pointer">
+                        <option value="Semua Bulan">Semua Bulan</option>
+                    </select>
+                </div>
+                <div class="flex flex-col">
+                    <label class="text-[9px] font-black text-slate-400 uppercase tracking-widest mb-1 ml-1">Filter Action (Grafik)</label>
+                    <select id="action-global-filter" onchange="updateGlobalAction(this.value)" class="bg-slate-50 px-4 py-2 rounded-xl border border-slate-200 text-xs font-bold outline-none cursor-pointer">
+                        <option value="Semua">Semua Action</option>
+                    </select>
+                </div>
+            </div>
+            <div class="flex items-center gap-3">
+                <button onclick="syncWithGoogleSheets()" class="bg-indigo-600 text-white px-6 py-2.5 rounded-xl text-[11px] font-black hover:bg-indigo-700 shadow-lg transition uppercase tracking-wider">🔄 Sync Data Excel</button>
+            </div>
+        </div>
+
+        <!-- MAIN AREA -->
+        <main class="p-8 flex-1">
+
+            <!-- VIEW: DASHBOARD (OVERVIEW) -->
+            <div id="view-dashboard" class="view-content space-y-8">
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+                    <div class="bg-white p-8 rounded-3xl border-l-8 border-blue-500 shadow-sm card-glass">
+                        <p class="text-[10px] font-black text-slate-400 uppercase mb-2 tracking-widest">Total Unit (WO)</p>
+                        <h3 id="dash-total-units" class="text-4xl font-black text-slate-900 tracking-tighter">0</h3>
+                    </div>
+                    <div class="bg-white p-8 rounded-3xl border-l-8 border-orange-500 shadow-sm card-glass">
+                        <p class="text-[10px] font-black text-slate-400 uppercase mb-2 tracking-widest">Total Baris Material</p>
+                        <h3 id="dash-total-rows" class="text-4xl font-black text-slate-900 tracking-tighter">0</h3>
+                    </div>
+                    <div class="bg-white p-8 rounded-3xl border-l-8 border-green-600 shadow-sm card-glass">
+                        <p class="text-[10px] font-black text-slate-400 uppercase mb-2 tracking-widest">Revenue (Total)</p>
+                        <h3 id="dash-total-revenue" class="text-2xl font-black text-green-600 italic">Rp 0</h3>
+                    </div>
+                    <div class="bg-white p-8 rounded-3xl border-l-8 border-indigo-600 shadow-sm card-glass">
+                        <p class="text-[10px] font-black text-slate-400 uppercase mb-2 tracking-widest">Net Profit</p>
+                        <h3 id="dash-total-margin" class="text-2xl font-black text-indigo-600 italic">Rp 0</h3>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+                    <div class="lg:col-span-2 bg-white p-10 rounded-[2.5rem] border border-slate-100 shadow-sm flex flex-col items-center justify-center text-center">
+                        <div class="relative w-40 h-40 mb-4">
+                            <svg class="w-full h-full" viewBox="0 0 100 100">
+                                <circle cx="50" cy="50" r="45" stroke="#f1f5f9" stroke-width="12" fill="none" />
+                                <circle id="health-circle" cx="50" cy="50" r="45" stroke="#3b82f6" stroke-width="12" fill="none" stroke-dasharray="282.7" stroke-dashoffset="282.7" transform="rotate(-90 50 50)" class="transition-all duration-1000" />
+                            </svg>
+                            <div class="absolute inset-0 flex items-center justify-center font-black text-3xl" id="health-text">0%</div>
+                        </div>
+                        <h4 class="font-black text-lg text-slate-800 uppercase italic tracking-tighter">Dashboard MKS Pro</h4>
+                        <p class="text-slate-400 text-xs mt-2 italic font-medium max-w-md uppercase tracking-tight">Analisa Material kini mendukung pemilihan ganda (multi-select) melalui checkbox pada tabel rincian.</p>
+                    </div>
+
+                    <div class="bg-indigo-900 p-8 rounded-[2.5rem] text-white shadow-xl flex flex-col justify-between">
+                        <div>
+                            <span class="bg-indigo-500/30 text-indigo-100 px-3 py-1 rounded-full text-[9px] font-black uppercase">Statistik</span>
+                            <h4 class="text-xl font-black mt-4 uppercase italic leading-tight">Biaya Mat Tertinggi</h4>
+                        </div>
+                        <div class="py-6">
+                            <h5 id="top-comp-name" class="text-3xl font-black text-indigo-300 uppercase italic tracking-tighter">...</h5>
+                            <p id="top-comp-cost" class="text-xl font-bold text-white mt-1 opacity-80">Rp 0</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- VIEW: MATERIAL ANALYSIS -->
+            <div id="view-material" class="view-content hidden space-y-8">
+                <div class="grid grid-cols-1 gap-8">
+                    <div class="bg-white p-10 rounded-[2.5rem] shadow-sm border border-slate-100">
+                        <div class="flex items-center justify-between mb-8 border-b border-slate-50 pb-4">
+                            <h4 class="font-black text-lg uppercase italic tracking-tighter">Grafik Total Dimensi Komponen (A-Z)</h4>
+                            <span class="text-[10px] font-black text-slate-400 uppercase tracking-widest">Berdasarkan Jumlah Dimensi</span>
+                        </div>
+                        <div class="chart-scroll-area">
+                            <div id="material-chart-container" class="chart-container">
+                                <canvas id="materialCompChartCanvas"></canvas>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="bg-white rounded-[2.5rem] shadow-sm border border-slate-100 overflow-hidden">
+                    <div class="p-8 border-b border-slate-100 bg-slate-50/30 flex flex-wrap items-center justify-between gap-4">
+                        <div>
+                            <h4 class="font-black text-lg uppercase italic tracking-tight">Rangkuman Penggunaan Material</h4>
+                            <p class="text-[10px] text-slate-400 italic mt-1 uppercase font-bold">Centang checkbox pada judul kolom untuk filter ganda</p>
+                        </div>
+                        <div class="relative w-full max-w-xs">
+                            <span class="absolute inset-y-0 left-0 pl-4 flex items-center text-slate-400">🔍</span>
+                            <input type="text" id="table-material-search" oninput="renderMaterialLogs()" placeholder="Cari teks cepat..." class="bg-white w-full border border-slate-200 rounded-xl pl-10 pr-4 py-2 text-xs focus:ring-2 focus:ring-l-accent outline-none transition shadow-sm">
+                        </div>
+                    </div>
+                    <div class="overflow-x-auto" style="min-height: 400px;">
+                        <table class="w-full text-left text-sm border-collapse">
+                            <thead class="bg-slate-50 text-[10px] font-black text-slate-500 uppercase tracking-widest border-b border-slate-100">
+                                <tr>
+                                    <th class="px-8 py-5">Lokasi/Cabang</th>
+                                    <th class="px-8 py-5">
+                                        Komponen
+                                        <div class="filter-dropdown">
+                                            <button onclick="toggleFilter('comp')" class="filter-btn">
+                                                <span id="label-comp">Semua</span> <span>▼</span>
+                                            </button>
+                                            <div id="menu-comp" class="filter-menu"></div>
+                                        </div>
+                                    </th>
+                                    <th class="px-8 py-5">
+                                        Repair Action
+                                        <div class="filter-dropdown">
+                                            <button onclick="toggleFilter('act')" class="filter-btn">
+                                                <span id="label-act">Semua</span> <span>▼</span>
+                                            </button>
+                                            <div id="menu-act" class="filter-menu"></div>
+                                        </div>
+                                    </th>
+                                    <th class="px-8 py-5 text-right">Total Dimensi</th>
+                                    <th class="px-8 py-5">
+                                        Satuan
+                                        <div class="filter-dropdown">
+                                            <button onclick="toggleFilter('unit')" class="filter-btn">
+                                                <span id="label-unit">Semua</span> <span>▼</span>
+                                            </button>
+                                            <div id="menu-unit" class="filter-menu"></div>
+                                        </div>
+                                    </th>
+                                    <th class="px-8 py-5 text-center italic text-blue-500">Qty (Pcs)</th>
+                                </tr>
+                            </thead>
+                            <tbody id="material-log-body" class="divide-y divide-slate-50"></tbody>
+                            <tfoot id="material-log-foot" class="bg-blue-50/50">
+                                <tr class="font-black text-slate-900 italic uppercase">
+                                    <td colspan="3" class="px-8 py-6 text-right text-[10px] tracking-widest">Total Keseluruhan Terfilter:</td>
+                                    <td id="table-material-total-dim" class="px-8 py-6 text-right text-lg text-l-accent">0</td>
+                                    <td></td>
+                                    <td id="table-material-total-qty" class="px-8 py-6 text-center text-lg text-blue-600">0</td>
+                                </tr>
+                            </tfoot>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- VIEW: FINANCIAL ANALYSIS -->
+            <div id="view-financial" class="view-content hidden space-y-8">
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                    <div class="bg-white p-10 rounded-[2.5rem] shadow-sm border border-slate-100">
+                        <h4 class="font-black text-lg mb-8 uppercase italic tracking-tighter border-b border-slate-50 pb-4">Proporsi Keuangan (Tab: WO)</h4>
+                        <div class="chart-container">
+                            <canvas id="financialDonutChartCanvas"></canvas>
+                        </div>
+                    </div>
+                    <div class="bg-white p-10 rounded-[2.5rem] shadow-sm border border-slate-100">
+                        <h4 class="font-black text-lg mb-8 uppercase italic tracking-tighter border-b border-slate-50 pb-4">Laba Per Customer</h4>
+                        <div class="chart-container">
+                            <canvas id="principalProfitChartCanvas"></canvas>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="bg-white rounded-[2.5rem] shadow-sm border border-slate-100 overflow-hidden">
+                    <div class="p-8 border-b border-slate-100 bg-slate-50/50 flex flex-wrap items-center justify-between gap-4">
+                        <h4 class="font-black text-lg uppercase italic tracking-tight">Log Transaksi Ringkasan (Tab: WO)</h4>
+                        <select id="row-limit-filter" onchange="changeRowLimit(this.value)" class="bg-white border border-slate-200 rounded-xl text-[11px] font-black px-4 py-2 outline-none">
+                            <option value="10">10 Baris</option>
+                            <option value="50">50 Baris</option>
+                            <option value="999999">Semua</option>
+                        </select>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left text-sm">
+                            <thead class="bg-slate-100 text-[10px] font-black text-slate-500 uppercase tracking-widest border-b border-slate-100">
+                                <tr>
+                                    <th class="px-8 py-5">Tgl</th>
+                                    <th class="px-8 py-5">Unit Number</th>
+                                    <th class="px-8 py-5">Principal</th>
+                                    <th class="px-8 py-5 text-right">Revenue</th>
+                                    <th class="px-8 py-5 text-right">Labour</th>
+                                    <th class="px-8 py-5 text-right">Material</th>
+                                    <th class="px-8 py-5 text-right">Profit</th>
+                                </tr>
+                            </thead>
+                            <tbody id="financial-list-body" class="divide-y divide-slate-100"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- VIEW: AUDIT LOG -->
+            <div id="view-audit" class="view-content hidden">
+                <div class="bg-white rounded-[2.5rem] shadow-xl border border-slate-200 overflow-hidden">
+                    <table class="w-full text-left text-sm">
+                        <thead class="bg-red-50 text-[10px] font-black text-red-600 uppercase tracking-widest border-b border-red-100">
+                            <tr>
+                                <th class="px-8 py-6">Tab</th>
+                                <th class="px-8 py-6">Hasil Pemetaan Kolom</th>
+                                <th class="px-8 py-6">Status Baris</th>
+                            </tr>
+                        </thead>
+                        <tbody id="audit-list-body" class="divide-y divide-slate-50 font-mono text-[11px] text-slate-500"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- VIEW: SETTINGS -->
+            <div id="view-settings" class="view-content hidden">
+                <div class="bg-white p-12 rounded-[3rem] border border-slate-100 shadow-2xl max-w-2xl mx-auto space-y-10">
+                    <div class="text-center">
+                        <h3 class="font-black text-3xl italic uppercase text-slate-900 tracking-tighter leading-none">Konfigurasi Dashboard</h3>
+                        <p class="text-slate-400 text-sm mt-4 font-medium italic">Sinkronisasi Pintar Tab WO & MATERIAL.</p>
+                    </div>
+                    <div class="space-y-4">
+                        <label class="block text-[10px] font-black text-slate-400 uppercase tracking-widest text-center">Link Excel (.xlsx)</label>
+                        <input type="text" id="sheets-url-input" class="w-full bg-white p-6 rounded-[2rem] border border-slate-200 outline-none text-xs font-bold focus:ring-4 focus:ring-l-accent/20 transition text-center shadow-lg">
+                    </div>
+                    <button onclick="saveSheetsConfig()" class="bg-l-accent text-white px-10 py-6 rounded-[2rem] font-black text-sm w-full uppercase tracking-widest hover:bg-blue-600 shadow-2xl transition transform active:scale-95">
+                        <span>💾</span> SIMPAN & MUAT DATA
+                    </button>
+                </div>
+            </div>
+
+        </main>
+    </div>
+
+    <!-- SCRIPTS -->
+    <script>
+        Chart.register(ChartDataLabels);
+
+        const DEFAULT_SHEETS_XLSX = "https://docs.google.com/spreadsheets/d/e/2PACX-1vQlnHMDWkBqlctQ6UGBUZZPKYBOyhdoMym06QbQI-Nl5fPJ60IVMciy_dE6wMKREy-OChU0hh8OGeBY/pub?output=xlsx";
+
+        let masterWOData = {};      
+        let masterMatData = {};     
+        let filteredWO = {};
+        let filteredMat = {};
+        let auditLogs = [];
+        let availableBranches = new Set();
+        let availableMonths = new Set();
+        let currentLimit = 10;
+
+        // State for Multi-select filters
+        let selectedComps = [];
+        let selectedActs = [];
+        let selectedUnits = [];
+        let globalActionFilter = "Semua";
+
+        let financialChart = null;
+        let principalProfitChart = null;
+        let materialCompChart = null;
+
+        function safeSetText(id, text) { const el = document.getElementById(id); if (el) el.innerText = text; }
+        
+        function cleanNumber(val) {
+            if (val === undefined || val === null) return 0;
+            if (typeof val === 'number') return val;
+            let s = String(val).trim().replace(/[Rp$\s]/g, "");
+            if (!s) return 0;
+            if (s.includes('.') && s.includes(',')) s = s.split('.').join('').replace(',', '.');
+            else if (s.includes('.') && s.length - s.indexOf('.') > 3) s = s.split('.').join('');
+            else if (s.includes(',')) s = s.replace(',', '.');
+            const f = parseFloat(s); return isNaN(f) ? 0 : f;
+        }
+
+        function formatCurr(v) { return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(v || 0); }
+        
+        function parseDateToMonthYear(dateVal) {
+            if (!dateVal || dateVal === "-") return null;
+            if (typeof dateVal === 'string' && isNaN(dateVal)) {
+                if (dateVal.match(/(Januari|Februari|Maret|April|Mei|Juni|Juli|Agustus|September|Oktober|November|Desember)/i)) {
+                    return dateVal.trim();
+                }
+            }
+            let d;
+            if (!isNaN(dateVal) && typeof dateVal !== 'string') {
+                d = new Date(Math.round((dateVal - 25569) * 86400 * 1000));
+            } else {
+                const parts = String(dateVal).split(/[-/]/);
+                if (parts.length === 3) {
+                    if (parts[0].length === 4) d = new Date(parts[0], parts[1]-1, parts[2]);
+                    else d = new Date(parts[2], parts[1]-1, parts[0]);
+                }
+            }
+            if (d && !isNaN(d.getTime())) {
+                const months = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
+                return `${months[d.getMonth()]} ${d.getFullYear()}`;
+            }
+            return null;
+        }
+
+        function formatIndoDate(dv) {
+            if (!dv || dv === "-") return "-";
+            if (!isNaN(dv) && typeof dv !== 'string') {
+                const date = new Date(Math.round((dv - 25569) * 86400 * 1000));
+                return `${String(date.getDate()).padStart(2, '0')}-${String(date.getMonth() + 1).padStart(2, '0')}-${date.getFullYear()}`;
+            }
+            return String(dv).trim();
+        }
+
+        function findIdx(headers, keywords) {
+            for (let i = 0; i < headers.length; i++) {
+                const h = String(headers[i] || '').toLowerCase().trim();
+                for (let k of keywords) {
+                    if (h.includes(k.toLowerCase())) return i;
+                }
+            }
+            return -1;
+        }
+
+        // Multi-select UI Logic
+        function toggleFilter(id) {
+            const menu = document.getElementById(`menu-${id}`);
+            const isActive = menu.classList.contains('active');
+            // Close all first
+            document.querySelectorAll('.filter-menu').forEach(m => m.classList.remove('active'));
+            if (!isActive) menu.classList.add('active');
+        }
+
+        // Close menus when clicking outside
+        window.addEventListener('click', function(e) {
+            if (!e.target.closest('.filter-dropdown')) {
+                document.querySelectorAll('.filter-menu').forEach(m => m.classList.remove('active'));
+            }
+        });
+
+        function updateGlobalAction(val) {
+            globalActionFilter = val;
+            applyFilters();
+        }
+
+        async function syncWithGoogleSheets() {
+            let url = localStorage.getItem('mks_sheets_url') || DEFAULT_SHEETS_XLSX;
+            const statusText = document.getElementById('sync-status-text');
+            const syncDot = document.getElementById('sync-dot');
+            if (statusText) statusText.innerText = "SINKRONISASI DATA...";
+            if (syncDot) syncDot.className = "w-2 h-2 bg-orange-500 rounded-full animate-pulse";
+            try {
+                const response = await fetch(url);
+                if (!response.ok) throw new Error("Gagal akses Excel");
+                const arrayBuffer = await response.arrayBuffer();
+                const workbook = XLSX.read(arrayBuffer, { type: 'array' });
+                masterWOData = {}; masterMatData = {}; auditLogs = [];
+                availableBranches = new Set(); availableMonths = new Set();
+
+                const sheetWO = workbook.Sheets["WO"];
+                if (sheetWO) {
+                    const rows = XLSX.utils.sheet_to_json(sheetWO, { header: 1 });
+                    if (rows.length > 0) {
+                        const h = rows[0];
+                        const m = {
+                            tgl: findIdx(h, ["tgl", "tanggal", "date", "bulan"]),
+                            unit: findIdx(h, ["unit", "nomor", "container"]),
+                            cust: findIdx(h, ["principal", "customer", "pelanggan"]),
+                            br: findIdx(h, ["cabang", "branch", "lokasi"]),
+                            rev: findIdx(h, ["revenue", "total", "pendapatan"]),
+                            lab: findIdx(h, ["labour", "jasa", "ongkos"]),
+                            mat: findIdx(h, ["material", "barang", "bahan", "biaya mat"])
+                        };
+                        for (let i = 1; i < rows.length; i++) {
+                            const r = rows[i];
+                            if (!r || m.unit === -1 || !r[m.unit]) continue;
+                            const key = `WO-${i}`;
+                            const monthYear = m.tgl !== -1 ? parseDateToMonthYear(r[m.tgl]) : null;
+                            const br = m.br !== -1 ? r[m.br] : 'GENERAL';
+                            availableBranches.add(br);
+                            if(monthYear) availableMonths.add(monthYear);
+                            masterWOData[key] = {
+                                key, tanggal: m.tgl !== -1 ? formatIndoDate(r[m.tgl]) : '-', monthYear,
+                                unit: String(r[m.unit]).toUpperCase(),
+                                principal: m.cust !== -1 ? String(r[m.cust] || 'N/A').toUpperCase() : 'N/A',
+                                branch: br,
+                                revenue: m.rev !== -1 ? cleanNumber(r[m.rev]) : 0,
+                                labour: m.lab !== -1 ? cleanNumber(r[m.lab]) : 0,
+                                material: m.mat !== -1 ? cleanNumber(r[m.mat]) : 0
+                            };
+                        }
+                    }
+                }
+                const sheetMAT = workbook.Sheets["MATERIAL"];
+                if (sheetMAT) {
+                    const rows = XLSX.utils.sheet_to_json(sheetMAT, { header: 1 });
+                    if (rows.length > 0) {
+                        const h = rows[0];
+                        const m = {
+                            tgl: findIdx(h, ["tgl", "tanggal", "date", "bulan"]),
+                            unit: findIdx(h, ["unit", "nomor", "container"]),
+                            br: findIdx(h, ["cabang", "branch", "lokasi"]),
+                            comp: findIdx(h, ["component", "komponen"]),
+                            dim: findIdx(h, ["dimensi", "dimension", "ukuran"]),
+                            unitM: findIdx(h, ["satuan", "measure"]),
+                            act: findIdx(h, ["action", "repair", "tindakan"]),
+                            matC: findIdx(h, ["material cost", "biaya mat", "bahan", "material"]),
+                            cust: findIdx(h, ["principal", "customer", "pelanggan"])
+                        };
+                        for (let i = 1; i < rows.length; i++) {
+                            const r = rows[i];
+                            if (!r || r.length < 2) continue;
+                            const key = `MAT-${i}`;
+                            const monthYear = m.tgl !== -1 ? parseDateToMonthYear(r[m.tgl]) : null;
+                            if(monthYear) availableMonths.add(monthYear);
+                            const unitVal = (m.unit !== -1 && r[m.unit]) ? String(r[m.unit]).toUpperCase() : "DETAIL-ITEM";
+                            const branchVal = (m.br !== -1 && r[m.br]) ? r[m.br] : 'GENERAL';
+                            const actionVal = (m.act !== -1 && r[m.act]) ? String(r[m.act]).toUpperCase() : 'N/A';
+                            
+                            availableBranches.add(branchVal);
+
+                            masterMatData[key] = {
+                                key, tanggal: m.tgl !== -1 ? formatIndoDate(r[m.tgl]) : '-', monthYear,
+                                unit: unitVal,
+                                branch: branchVal,
+                                action: actionVal,
+                                component: m.comp !== -1 ? String(r[m.comp] || 'N/A').toUpperCase() : 'N/A',
+                                dimension: m.dim !== -1 ? String(r[m.dim] || '0') : '0',
+                                unit_measure: m.unitM !== -1 ? String(r[m.unitM] || 'N/A').toUpperCase() : 'N/A',
+                                material_cost: m.matC !== -1 ? cleanNumber(r[m.matC]) : 0,
+                                principal: m.cust !== -1 ? String(r[m.cust] || 'N/A').toUpperCase() : 'N/A'
+                            };
+                        }
+                    }
+                }
+                if (statusText) statusText.innerText = "Koneksi Berhasil";
+                if (syncDot) syncDot.className = "w-2 h-2 bg-green-500 rounded-full";
+                updateDropdowns();
+                applyFilters();
+            } catch (err) {
+                console.error(err);
+                if (statusText) statusText.innerText = "Sync Gagal";
+                if (syncDot) syncDot.className = "w-2 h-2 bg-red-500 rounded-full";
+            }
+        }
+
+        function updateDropdowns() {
+            const bSelect = document.getElementById('branch-filter');
+            if(bSelect) {
+                const cur = bSelect.value;
+                bSelect.innerHTML = '<option value="Semua Cabang">Semua Cabang</option>';
+                Array.from(availableBranches).sort().forEach(b => {
+                    const opt = document.createElement('option');
+                    opt.value = b; opt.textContent = b; bSelect.appendChild(opt);
+                });
+                if(availableBranches.has(cur)) bSelect.value = cur;
+            }
+            const mSelect = document.getElementById('month-filter');
+            if(mSelect) {
+                const cur = mSelect.value;
+                mSelect.innerHTML = '<option value="Semua Bulan">Semua Bulan</option>';
+                const sorted = Array.from(availableMonths).sort((a,b) => {
+                    const months = ["Januari", "Februari", "Maret", "April", "Mei", "Juni", "Juli", "Agustus", "September", "Oktober", "November", "Desember"];
+                    const ap = a.split(' '); const bp = b.split(' ');
+                    if (ap[1] !== bp[1]) return bp[1] - ap[1];
+                    return months.indexOf(bp[0]) - months.indexOf(ap[0]);
+                });
+                sorted.forEach(m => {
+                    const opt = document.createElement('option');
+                    opt.value = m; opt.textContent = m; mSelect.appendChild(opt);
+                });
+                if(availableMonths.has(cur)) mSelect.value = cur;
+            }
+
+            // Populate Global Action filter
+            const acts = new Set();
+            Object.values(masterMatData).forEach(i => acts.add(i.action));
+            const aGlobalSelect = document.getElementById('action-global-filter');
+            if(aGlobalSelect) {
+                aGlobalSelect.innerHTML = '<option value="Semua">Semua Action</option>';
+                Array.from(acts).sort().forEach(a => {
+                    const opt = document.createElement('option');
+                    opt.value = a; opt.textContent = a; aGlobalSelect.appendChild(opt);
+                });
+            }
+        }
+
+        function applyFilters() {
+            const branch = document.getElementById('branch-filter')?.value || "Semua Cabang";
+            const month = document.getElementById('month-filter')?.value || "Semua Bulan";
+            const search = document.getElementById('global-search')?.value.toLowerCase() || "";
+            
+            filteredWO = {};
+            Object.keys(masterWOData).forEach(k => {
+                const i = masterWOData[k];
+                const mB = branch === "Semua Cabang" || i.branch === branch;
+                const mM = month === "Semua Bulan" || i.monthYear === month;
+                const mS = i.unit.toLowerCase().includes(search) || i.principal.toLowerCase().includes(search);
+                if (mB && mM && mS) filteredWO[k] = i;
+            });
+
+            filteredMat = {};
+            Object.keys(masterMatData).forEach(k => {
+                const i = masterMatData[k];
+                const mB = branch === "Semua Cabang" || i.branch === branch;
+                const mM = month === "Semua Bulan" || i.monthYear === month;
+                const mS = i.unit.toLowerCase().includes(search) || i.component.toLowerCase().includes(search);
+                const mA = globalActionFilter === "Semua" || i.action === globalActionFilter;
+                if (mB && mM && mS && mA) filteredMat[k] = i;
+            });
+            refreshUI();
+        }
+
+        function refreshUI() {
+            const t = { rev: 0, mat: 0, lab: 0, net: 0, units: new Set() };
+            const pP = {}; const cDimSum = {};
+            let matItemCount = 0;
+            Object.values(filteredWO).forEach(i => {
+                const profit = i.revenue - (i.material + i.labour);
+                t.rev += i.revenue; t.lab += i.labour; t.mat += i.material; t.net += profit;
+                t.units.add(i.unit);
+                if (!pP[i.principal]) pP[i.principal] = 0; pP[i.principal] += profit;
+            });
+            
+            Object.values(filteredMat).forEach(i => {
+                matItemCount++;
+                const dimVal = cleanNumber(i.dimension);
+                if (!cDimSum[i.component]) cDimSum[i.component] = 0;
+                cDimSum[i.component] += dimVal;
+            });
+            safeSetText('dash-total-units', t.units.size);
+            safeSetText('dash-total-rows', matItemCount);
+            safeSetText('dash-total-revenue', formatCurr(t.rev));
+            safeSetText('dash-total-margin', formatCurr(t.net));
+            const hc = document.getElementById('health-circle');
+            if(hc) hc.style.strokeDashoffset = matItemCount > 0 ? 0 : 282.7;
+            safeSetText('health-text', matItemCount > 0 ? "100%" : "0%");
+            
+            const matCosts = {};
+            Object.values(filteredMat).forEach(i => {
+                if(!matCosts[i.component]) matCosts[i.component] = 0;
+                matCosts[i.component] += i.material_cost;
+            });
+            const sc = Object.keys(matCosts).sort((a,b) => matCosts[b] - matCosts[a]);
+            safeSetText('top-comp-name', sc[0] || '...');
+            safeSetText('top-comp-cost', formatCurr(matCosts[sc[0]] || 0));
+
+            populateMultiSelectMenus();
+            renderCharts(t, pP, cDimSum);
+            renderFinancialList();
+            renderMaterialLogs();
+        }
+
+        function populateMultiSelectMenus() {
+            const comps = new Set();
+            const acts = new Set();
+            const units = new Set();
+
+            Object.values(masterMatData).forEach(i => {
+                comps.add(i.component);
+                acts.add(i.action);
+                units.add(i.unit_measure);
+            });
+
+            renderMenu('comp', Array.from(comps).sort(), selectedComps);
+            renderMenu('act', Array.from(acts).sort(), selectedActs);
+            renderMenu('unit', Array.from(units).sort(), selectedUnits);
+
+            updateLabels();
+        }
+
+        function renderMenu(id, options, selectedArray) {
+            const menu = document.getElementById(`menu-${id}`);
+            if (!menu) return;
+
+            let html = `
+                <div class="filter-option font-black border-b border-slate-100 mb-1" onclick="toggleSelectAll('${id}', ${JSON.stringify(options).replace(/"/g, '&quot;')})">
+                    <input type="checkbox" ${selectedArray.length === options.length && options.length > 0 ? 'checked' : ''}> Pilih Semua
+                </div>
+            `;
+
+            options.forEach(opt => {
+                const isChecked = selectedArray.includes(opt);
+                html += `
+                    <label class="filter-option" onclick="event.stopPropagation()">
+                        <input type="checkbox" onchange="handleOptionToggle('${id}', '${opt}')" ${isChecked ? 'checked' : ''}> ${opt}
+                    </label>
+                `;
+            });
+            menu.innerHTML = html;
+        }
+
+        function handleOptionToggle(id, val) {
+            let arr = id === 'comp' ? selectedComps : (id === 'act' ? selectedActs : selectedUnits);
+            if (arr.includes(val)) {
+                arr.splice(arr.indexOf(val), 1);
+            } else {
+                arr.push(val);
+            }
+            updateLabels();
+            renderMaterialLogs();
+        }
+
+        function toggleSelectAll(id, options) {
+            let arr;
+            if (id === 'comp') arr = selectedComps;
+            else if (id === 'act') arr = selectedActs;
+            else arr = selectedUnits;
+
+            if (arr.length === options.length) {
+                arr.length = 0; // clear
+            } else {
+                arr.length = 0;
+                options.forEach(o => arr.push(o));
+            }
+            
+            // Re-render menu to update checkboxes
+            renderMenu(id, options, arr);
+            updateLabels();
+            renderMaterialLogs();
+        }
+
+        function updateLabels() {
+            const lComp = document.getElementById('label-comp');
+            const lAct = document.getElementById('label-act');
+            const lUnit = document.getElementById('label-unit');
+
+            if(lComp) lComp.innerText = selectedComps.length === 0 ? "Semua" : (selectedComps.length === 1 ? selectedComps[0] : `${selectedComps.length} Terpilih`);
+            if(lAct) lAct.innerText = selectedActs.length === 0 ? "Semua" : (selectedActs.length === 1 ? selectedActs[0] : `${selectedActs.length} Terpilih`);
+            if(lUnit) lUnit.innerText = selectedUnits.length === 0 ? "Semua" : (selectedUnits.length === 1 ? selectedUnits[0] : `${selectedUnits.length} Terpilih`);
+        }
+
+        function renderCharts(t, pP, cDimSum) {
+            const dCtx = document.getElementById('financialDonutChartCanvas')?.getContext('2d');
+            if (dCtx) {
+                if (financialChart) financialChart.destroy();
+                financialChart = new Chart(dCtx, {
+                    type: 'doughnut', data: { labels: ['Labour', 'Material', 'Profit'], datasets: [{ data: [t.lab, t.mat, Math.max(0, t.net)], backgroundColor: ['#3b82f6', '#f97316', '#10b981'], borderWidth: 0 }]},
+                    options: { maintainAspectRatio: false, cutout: '75%', plugins: { legend: { position: 'bottom' }}}
+                });
+            }
+            const profitCtx = document.getElementById('principalProfitChartCanvas')?.getContext('2d');
+            if (profitCtx) {
+                if (principalProfitChart) principalProfitChart.destroy();
+                const labels = Object.keys(pP).sort((a,b) => pP[b]-pP[a]).slice(0, 6);
+                principalProfitChart = new Chart(profitCtx, {
+                    type: 'bar', data: { labels, datasets: [{ label: 'Profit', data: labels.map(l => pP[l]), backgroundColor: '#3b82f6', borderRadius: 8 }]},
+                    options: { maintainAspectRatio: false, plugins: { datalabels: { formatter: v => (v/1000000).toFixed(1) + 'j' }}}
+                });
+            }
+            const matCtx = document.getElementById('materialCompChartCanvas')?.getContext('2d');
+            if (matCtx) {
+                if (materialCompChart) materialCompChart.destroy();
+                const labels = Object.keys(cDimSum).sort();
+                const dataValues = labels.map(l => cDimSum[l]);
+                const container = document.getElementById('material-chart-container');
+                const barCount = labels.length;
+                container.style.height = Math.max(400, barCount * 45) + "px";
+                materialCompChart = new Chart(matCtx, {
+                    type: 'bar', 
+                    data: { 
+                        labels: labels, 
+                        datasets: [{ 
+                            label: 'Total Dimensi', 
+                            data: dataValues, 
+                            backgroundColor: '#3b82f6', 
+                            borderRadius: 6 
+                        }]
+                    },
+                    options: { 
+                        indexAxis: 'y', 
+                        maintainAspectRatio: false, 
+                        plugins: { 
+                            legend: { display: false },
+                            datalabels: {
+                                anchor: 'end', align: 'right', color: '#475569',
+                                font: { weight: 'bold', size: 10 },
+                                formatter: (value) => new Intl.NumberFormat('id-ID').format(value)
+                            }
+                        },
+                        scales: {
+                            x: { beginAtZero: true, grid: { display: false } },
+                            y: { grid: { display: false }, ticks: { font: { size: 11, weight: 'bold' } } }
+                        }
+                    }
+                });
+            }
+        }
+
+        function renderFinancialList() {
+            const tbody = document.getElementById('financial-list-body');
+            if(!tbody) return; tbody.innerHTML = '';
+            Object.values(filteredWO).slice(0, currentLimit).forEach(item => {
+                const profit = item.revenue - (item.material + item.labour);
+                const row = document.createElement('tr'); row.className = "clickable-row";
+                row.innerHTML = `<td class="px-8 py-5 font-mono text-[10px] text-slate-400 font-bold">${item.tanggal}</td><td class="px-8 py-5 font-black text-xs text-l-accent uppercase">${item.unit}</td><td class="px-8 py-5 font-bold text-[10px] uppercase text-slate-500">${item.principal}</td><td class="px-8 py-5 text-right font-mono text-xs text-green-600 font-black">${formatCurr(item.revenue)}</td><td class="px-8 py-5 text-right font-mono text-xs font-bold text-blue-600">${formatCurr(item.labour)}</td><td class="px-8 py-5 text-right font-mono text-xs font-bold text-orange-600">${formatCurr(item.material)}</td><td class="px-8 py-5 text-right font-mono text-xs font-black text-indigo-600">${formatCurr(profit)}</td>`;
+                tbody.appendChild(row);
+            });
+        }
+
+        function renderMaterialLogs() {
+            const tbody = document.getElementById('material-log-body');
+            const totalDimEl = document.getElementById('table-material-total-dim');
+            const totalQtyEl = document.getElementById('table-material-total-qty');
+            const searchVal = document.getElementById('table-material-search')?.value.toLowerCase() || "";
+            
+            if(!tbody) return; tbody.innerHTML = '';
+            
+            const aggregated = {};
+            
+            Object.values(filteredMat).forEach(item => {
+                const matchesSearch = (
+                    item.component.toLowerCase().includes(searchVal) ||
+                    item.action.toLowerCase().includes(searchVal) ||
+                    item.branch.toLowerCase().includes(searchVal)
+                );
+                
+                // Multi-select conditions
+                const matchesComp = selectedComps.length === 0 || selectedComps.includes(item.component);
+                const matchesAct = selectedActs.length === 0 || selectedActs.includes(item.action);
+                const matchesUnit = selectedUnits.length === 0 || selectedUnits.includes(item.unit_measure);
+
+                if (matchesSearch && matchesComp && matchesAct && matchesUnit) {
+                    const aggKey = `${item.branch}|${item.component}|${item.action}|${item.unit_measure}`;
+                    
+                    if (!aggregated[aggKey]) {
+                        aggregated[aggKey] = {
+                            branch: item.branch,
+                            component: item.component,
+                            action: item.action,
+                            unit_measure: item.unit_measure,
+                            total_dim: 0,
+                            qty: 0
+                        };
+                    }
+                    aggregated[aggKey].total_dim += cleanNumber(item.dimension);
+                    aggregated[aggKey].qty += 1;
+                }
+            });
+
+            const summaryItems = Object.values(aggregated).sort((a, b) => a.component.localeCompare(b.component));
+
+            let grandTotalDim = 0;
+            let grandTotalQty = 0;
+
+            if (summaryItems.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="6" class="p-10 text-center text-slate-400 italic">Data tidak ditemukan.</td></tr>';
+                if(totalDimEl) totalDimEl.innerText = "0";
+                if(totalQtyEl) totalQtyEl.innerText = "0";
+                return;
+            }
+
+            summaryItems.forEach(item => {
+                grandTotalDim += item.total_dim;
+                grandTotalQty += item.qty;
+
+                const row = document.createElement('tr');
+                row.innerHTML = `
+                    <td class="px-8 py-5 font-bold text-[10px] text-slate-400 uppercase">${item.branch}</td>
+                    <td class="px-8 py-5 font-black text-xs text-l-accent uppercase">${item.component}</td>
+                    <td class="px-8 py-5 font-bold text-xs uppercase text-slate-600">${item.action}</td>
+                    <td class="px-8 py-5 text-right font-black text-xs text-slate-900">${new Intl.NumberFormat('id-ID').format(item.total_dim)}</td>
+                    <td class="px-8 py-5 font-black text-[10px] uppercase text-slate-400">${item.unit_measure}</td>
+                    <td class="px-8 py-5 text-center font-black text-blue-600 bg-blue-50/30">${item.qty}</td>
+                `;
+                tbody.appendChild(row);
+            });
+
+            if(totalDimEl) totalDimEl.innerText = new Intl.NumberFormat('id-ID').format(grandTotalDim);
+            if(totalQtyEl) totalQtyEl.innerText = new Intl.NumberFormat('id-ID').format(grandTotalQty);
+        }
+
+        function renderAuditList() {
+            const tbody = document.getElementById('audit-list-body');
+            if(!tbody) return; tbody.innerHTML = '';
+            auditLogs.forEach(log => {
+                const row = document.createElement('tr');
+                const color = log.status === "OK" ? "text-green-600" : "text-red-600";
+                row.innerHTML = `<td class="px-8 py-6 font-black">${log.tab}</td><td class="px-8 py-6 font-bold ${color}">${log.msg}</td><td class="px-8 py-6 text-slate-400">Aktif</td>`;
+                tbody.appendChild(row);
+            });
+        }
+
+        function changeRowLimit(val) { currentLimit = parseInt(val); renderFinancialList(); }
+        function switchView(v) {
+            document.querySelectorAll('.view-content').forEach(view => view.classList.add('hidden'));
+            document.getElementById(`view-${v}`)?.classList.remove('hidden');
+            document.querySelectorAll('.nav-item').forEach(i => i.getAttribute('data-nav') === v ? i.classList.add('nav-active') : i.classList.remove('nav-active'));
+            if (window.innerWidth < 1024) closeSidebar();
+            refreshUI();
+        }
+
+        function saveSheetsConfig() {
+            const url = document.getElementById('sheets-url-input')?.value;
+            if (url) {
+                let cleanUrl = url.replace("/pubhtml", "/pub").split("?")[0] + "?output=xlsx";
+                localStorage.setItem('mks_sheets_url', cleanUrl);
+                syncWithGoogleSheets();
+            }
+        }
+
+        function toggleSidebar() { document.getElementById('sidebar')?.classList.toggle('-translate-x-full'); document.getElementById('sidebar-overlay')?.classList.toggle('hidden'); }
+        function closeSidebar() { document.getElementById('sidebar')?.classList.add('-translate-x-full'); document.getElementById('sidebar-overlay')?.classList.add('hidden'); }
+
+        window.onload = () => {
+            const urlInput = document.getElementById('sheets-url-input');
+            if (urlInput) urlInput.value = localStorage.getItem('mks_sheets_url') || DEFAULT_SHEETS_XLSX;
+            syncWithGoogleSheets();
+        };
+    </script>
+</body>
+</html>
